@@ -45,6 +45,7 @@ import type {
     DeleteSpaceUserToNotifyMessage,
     AbortQueryMessage,
     SetAreaPropertyVariableMessage,
+    BackEventMessage,
 } from "@workadventure/messages";
 import {
     AnswerMessage,
@@ -57,7 +58,6 @@ import Jwt from "jsonwebtoken";
 import BigbluebuttonJs from "bigbluebutton-js";
 import Debug from "debug";
 import * as Sentry from "@sentry/node";
-import { WAMSettingsUtils } from "@workadventure/map-editor";
 import { z } from "zod";
 import type { ServiceError } from "@grpc/grpc-js";
 import { asError } from "catch-unknown";
@@ -212,15 +212,6 @@ export class SocketManager {
             activatedInviteUser: user.activatedInviteUser != undefined ? user.activatedInviteUser : true,
             applications: user.applications ?? [],
             playerVariable: playerVariablesMessage,
-            megaphoneSettings: {
-                enabled: WAMSettingsUtils.canUseMegaphone(room.wamSettings, user.tags),
-                url: WAMSettingsUtils.getMegaphoneUrl(
-                    room.wamSettings,
-                    room.roomGroup ?? new URL(room.roomUrl).host,
-                    room.roomUrl
-                ),
-                audienceVideoFeedbackActivated: room.wamSettings?.megaphone?.audienceVideoFeedbackActivated ?? false,
-            },
             areaPropertyVariable: areaPropertyVariables,
         };
 
@@ -1460,6 +1451,17 @@ export class SocketManager {
             throw new Error(`Could not find space ${privateEvent.spaceName} to dispatch public event`);
         }
         space.dispatchPrivateEvent(privateEvent);
+    }
+
+    handleBackEvent(pusher: SpacesWatcher, backEvent: BackEventMessage) {
+        const space = this.spaces.get(backEvent.spaceName);
+        if (!space) {
+            throw new Error(`Could not find space ${backEvent.spaceName} to dispatch back event`);
+        }
+        if (!backEvent.backEvent) {
+            throw new Error(`Back event is undefined in BackEventMessage`);
+        }
+        space.handleBackEvent(backEvent);
     }
 
     private handleSendEventQuery(gameRoom: GameRoom, user: User, sendEventQuery: SendEventQuery) {
